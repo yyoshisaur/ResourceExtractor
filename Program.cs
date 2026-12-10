@@ -676,6 +676,10 @@ internal class Program {
 				var xml = new XDocument(new XDeclaration("1.0", "utf-8", null), new XElement(name));
 				foreach (var obj in entries) {
 					var xmlelement = new XElement("o");
+					foreach (var field in ModelObject.Fields) {
+						xmlelement.SetAttributeValue(field.Info.Name, field.Property.GetValue(obj));
+					}
+
 					foreach (var pair in obj) {
 						//TODO: Level dictionaries are currently messed up on XML output
 						if (pair.Key.StartsWith('_')) {
