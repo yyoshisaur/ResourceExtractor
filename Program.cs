@@ -321,7 +321,11 @@ internal class Program {
 					en["category"] = category;
 					keyItems[en.Id] = en;
 				}
+			}
 
+			// Add Japanese names after the English fields, regardless of DAT row order.
+			for (var i = model["key_items"].Count - 1; i >= 0; --i) {
+				var ki = model["key_items"][i];
 				if ((int) ki["id_ja"] != 0) {
 					var ja = keyItems.TryGetValue((int) ki["id_ja"], out var entry_ja) ? entry_ja : new ModelObject((int) ki["id_ja"]);
 					ja.Japanese = ki.Japanese;
@@ -676,11 +680,13 @@ internal class Program {
 				var xml = new XDocument(new XDeclaration("1.0", "utf-8", null), new XElement(name));
 				foreach (var obj in entries) {
 					var xmlelement = new XElement("o");
-					foreach (var field in ModelObject.Fields) {
-						xmlelement.SetAttributeValue(field.Info.Name, field.Property.GetValue(obj));
+					var attributes = obj.GetAttributes();
+					if (name == "spells") {
+						// Keep Blue Magic fields after spell names and fixes, where blu_points originally appeared.
+						attributes = attributes.OrderBy(pair => pair.Key is "blu_points" or "physical");
 					}
 
-					foreach (var pair in obj) {
+					foreach (var pair in attributes) {
 						//TODO: Level dictionaries are currently messed up on XML output
 						if (pair.Key.StartsWith('_')) {
 							continue;

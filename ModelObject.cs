@@ -6,19 +6,53 @@ using System.Reflection;
 
 namespace ResourceExtractor;
 
-public class ModelObject(int id) : IDictionary<string, object> {
+public class ModelObject : IDictionary<string, object> {
 	private readonly IDictionary<string, object> map = new Dictionary<string, object>();
+	// Match the legacy XML order by recording both typed and dictionary fields as they are added.
+	private readonly Dictionary<string, byte> attributeOrder = new();
+
+	public ModelObject(int id) {
+		Id = id;
+	}
 
 	[FieldInfo("id")]
-	public int Id { get; set; } = id;
+	public int Id {
+		get;
+		set {
+			field = value;
+			attributeOrder.TryAdd("id", 0);
+		}
+	}
 	[FieldInfo("en")]
-	public string English { get; set; }
+	public string English {
+		get;
+		set => field = SetName("en", value);
+	}
 	[FieldInfo("ja")]
-	public string Japanese { get; set; }
+	public string Japanese {
+		get;
+		set => field = SetName("ja", value);
+	}
 	[FieldInfo("enl")]
-	public string EnglishLog { get; set; }
+	public string EnglishLog {
+		get;
+		set => field = SetName("enl", value);
+	}
 	[FieldInfo("jal")]
-	public string JapaneseLog { get; set; }
+	public string JapaneseLog {
+		get;
+		set => field = SetName("jal", value);
+	}
+
+	private string SetName(string key, string value) {
+		if (value is null) {
+			attributeOrder.Remove(key);
+		} else {
+			attributeOrder.TryAdd(key, 0);
+		}
+
+		return value;
+	}
 
 	public object this[string key] {
 		get {
@@ -31,6 +65,7 @@ public class ModelObject(int id) : IDictionary<string, object> {
 				field.Value.Property.SetValue(this, value);
 			} else {
 				map[key] = value;
+				attributeOrder.TryAdd(key, 0);
 			}
 		}
 	}
@@ -38,18 +73,21 @@ public class ModelObject(int id) : IDictionary<string, object> {
 	public void Add(string key, object value) =>
 		this[key] = value;
 
-	public void Remove(string key) =>
-		map.Remove(key);
+	public void Remove(string key) {
+		if (map.Remove(key)) {
+			attributeOrder.Remove(key);
+		}
+	}
+
+	internal IEnumerable<KeyValuePair<string, object>> GetAttributes() {
+		foreach (var key in attributeOrder.Keys) {
+			yield return new(key, this[key]);
+		}
+	}
 
 	public void Merge(ModelObject other) {
-		foreach (var field in Fields) {
-			var value = field.Property.GetValue(other);
-			if (value is not null) {
-				field.Property.SetValue(this, value);
-			}
-		}
-		foreach (var pair in other) {
-			map[pair.Key] = pair.Value;
+		foreach (var pair in other.GetAttributes()) {
+			this[pair.Key] = pair.Value;
 		}
 	}
 
